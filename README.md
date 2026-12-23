@@ -132,4 +132,4 @@ data/       Gemma text-rewriting samples
 
 ## License
 
-MIT
+[MIT](LICENSE)
