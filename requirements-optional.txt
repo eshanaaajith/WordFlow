@@ -1,0 +1,8 @@
+# Entity visualization (menu option 8). Also: python -m spacy download en_core_web_sm
+spacy>=3.7
+# Text-to-speech
+gTTS>=2.5
+playsound==1.2.2
+# pos_tagging.py
+nltk>=3.9
+matplotlib>=3.8
