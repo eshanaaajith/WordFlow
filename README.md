@@ -87,7 +87,7 @@ python -m evals.run --model gemini-3.5-flash-lite --model gemini-3.8-flash --rep
 | `search` | The expected prompt is in the top 3 results |
 | `agent` | The agent successfully called the expected tools |
 
-Evals call the live API and use your quota. Reports with pass rates, p50/p95 latency, tokens and cost are saved to `evals/reports/`. The set is small (27 cases), so treat it as a regression check rather than a benchmark. The `language` suite checks the script, not fluency, and the `agent` suite checks tool choice, not answer quality.
+Evals call the live API and use your quota. If you hit a per-minute limit they wait and continue, so a full run takes several minutes on the free tier. Waiting time is left out of the latency figures. Reports with pass rates, p50/p95 latency, tokens and cost are saved to `evals/reports/`. The set is small (27 cases), so treat it as a regression check rather than a benchmark. The `language` suite checks the script, not fluency, and the `agent` suite checks tool choice, not answer quality.
 
 ## Configuration
 

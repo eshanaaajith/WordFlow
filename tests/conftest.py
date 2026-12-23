@@ -16,6 +16,7 @@ class FakeGemini:
     def __init__(self):
         self.replies = []  # queued lists of response parts
         self.requests = []
+        self.errors = []  # queued error bodies, sent before any reply
         self.vector = lambda text: [1.0, 0.0]
 
 
@@ -35,7 +36,11 @@ def gemini():
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             fake.requests.append((self.path, body))
-            if "mbedContent" in self.path:
+            status = 200
+            if fake.errors:
+                payload = fake.errors.pop(0)
+                status = payload["error"]["code"]
+            elif "mbedContent" in self.path:
                 texts = [r["content"]["parts"][0]["text"] for r in body.get("requests", [body])]
                 payload = {"embeddings": [{"values": fake.vector(t)} for t in texts]}
             else:
@@ -53,7 +58,7 @@ def gemini():
                     },
                 }
             data = json.dumps(payload).encode()
-            self.send_response(200)
+            self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()

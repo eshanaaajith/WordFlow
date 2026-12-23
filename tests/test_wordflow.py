@@ -2,6 +2,7 @@ import json
 
 import pytest
 from conftest import call, text
+from google.genai import errors
 
 from evals import run as evals
 from wordflow import config, toolkit
@@ -135,3 +136,38 @@ def test_no_deprecated_sdk_or_hardcoded_keys():
         source = path.read_text(encoding="utf-8")
         for banned in ("google.generativeai", "google-generativeai", "AIza", "API_KEY_DIRECT"):
             assert banned not in source, f"{banned} in {path.name}"
+
+
+def rate_limit(quota, delay):
+    return {
+        "error": {
+            "code": 429,
+            "message": "quota",
+            "status": "RESOURCE_EXHAUSTED",
+            "details": [{"violations": [{"quotaId": quota}]}, {"retryDelay": delay}],
+        }
+    }
+
+
+def test_rate_limit_waits_and_is_excluded_from_latency(gemini, llm):
+    gemini.errors = [rate_limit("RequestsPerMinute", "0.2s")]
+    gemini.replies = [text({"label": "SAFE", "confidence": 1})]
+    case = {"id": "x", "prompt": "hi", "expected": "SAFE"}
+    result = evals.run_case(llm, "safety", case)
+    assert result.passed
+    root = llm.tracer.spans[-1]
+    assert llm.tracer.spans[0].attributes["wait_ms"] >= 1100
+    assert result.latency_ms <= root.latency_ms - 1100
+
+
+def test_daily_quota_fails_immediately(gemini, llm):
+    gemini.errors = [rate_limit("RequestsPerDay", "5s")]
+    with pytest.raises(errors.APIError):
+        toolkit.check_safety(llm, "x")
+    assert len(gemini.requests) == 1
+
+
+def test_embeddings_are_cached(gemini, llm):
+    toolkit.semantic_search(llm, "one", ["a", "b"])
+    toolkit.semantic_search(llm, "two", ["a", "b"])
+    assert [len(body["requests"]) for _, body in gemini.requests] == [3, 1]

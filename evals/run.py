@@ -30,6 +30,7 @@ SCRIPTS = {
     "kn": "KANNADA",
 }
 MIN_SCRIPT_SHARE = 0.8
+MAX_ERROR_CHARS = 200
 
 
 @dataclass
@@ -96,9 +97,10 @@ def run_case(llm: LLM, suite: str, case: dict[str, Any]) -> CaseResult:
         try:
             passed, detail = SUITES[suite](llm, case)
         except Exception as exc:  # noqa: BLE001 - one broken case must not lose the rest of the run
-            passed, detail, error = False, f"{type(exc).__name__}: {exc}", True
+            passed, detail, error = False, f"{type(exc).__name__}: {exc}"[:MAX_ERROR_CHARS], True
             root.error = detail
     spans = llm.tracer.for_trace(root.trace_id)
+    waited = sum(s.attributes.get("wait_ms", 0.0) for s in spans)
     calls = [s.attributes for s in spans if s.kind == "llm" and "input_tokens" in s.attributes]
     costs = [c["cost_usd"] for c in calls]
     # Embedding usage is not priced, so a case without priced LLM calls has no known cost.
@@ -110,7 +112,7 @@ def run_case(llm: LLM, suite: str, case: dict[str, Any]) -> CaseResult:
         passed=passed,
         detail=detail,
         error=error,
-        latency_ms=root.latency_ms,
+        latency_ms=round(root.latency_ms - waited, 2),
         input_tokens=sum(c["input_tokens"] for c in calls),
         output_tokens=sum(c["output_tokens"] for c in calls),
         cost_usd=sum(costs) if known else None,
@@ -127,7 +129,7 @@ def markdown(results: list[CaseResult], started: str) -> str:
     lines = [
         "# WordFlow eval report",
         "",
-        f"Run at {started}. Latency is wall time per case, including any retries.",
+        f"Run at {started}. Latency is time per case, excluding rate-limit waits.",
         "LLM cost excludes embedding calls; `n/a` means no price is configured or no LLM was used.",
         "",
         "| Model | Suite | Passed | Errors | p50 latency | p95 latency | Tokens in/out | LLM cost |",
@@ -160,7 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", action="append", help="repeat to compare models")
     parser.add_argument("--suite", action="append", choices=list(SUITES))
     parser.add_argument("--repeat", type=int, default=1, help="runs per case")
-    parser.add_argument("--workers", type=int, default=4, help="lower this if rate limited")
+    parser.add_argument("--workers", type=int, default=4, help="cases to run in parallel")
     parser.add_argument("--out", type=Path, default=HERE / "reports")
     parser.add_argument("--min-pass-rate", type=float, default=0.0, help="exit 1 below this")
     args = parser.parse_args(argv)
