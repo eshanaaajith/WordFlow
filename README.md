@@ -1,123 +1,121 @@
-🌐 Multilingual Prompt Engineering Toolkit
+# WordFlow
 
-A menu-driven, multilingual AI prompt toolkit built with Google’s Gemini API, spaCy, and Transformers.
-This project helps users enhance, analyze, and test prompts, perform semantic search, NER visualization, and even text-to-speech playback — all within a single Python interface.
+A multilingual prompt engineering toolkit built on Gemini. It improves, scores, compares and searches prompts in English, Hindi, Tamil, Telugu, Malayalam and Kannada.
 
-🚀 Features
-1. Prompt Engineering Tools
+- **Tool-calling agent** that scores, compares and researches prompts, then checks its own rewrites
+- **Traces** for every model, embedding and tool call: latency, tokens, cost and errors
+- **Evals** that measure quality, latency and cost, and can compare models side by side
+- **Tests** that drive the real `google-genai` SDK against a local fake server, so they need no API key
 
-Prompt Enhancement: Automatically expand and improve short prompts.
+## Setup
 
-Influence Explanation: Analyze how changes affect prompt outcomes.
+Requires Python 3.11 or newer.
 
-Modified Content Generation: Generate text that reflects prompt edits.
+```bash
+git clone https://github.com/eshanaaajith/WordFlow.git
+cd WordFlow
+pip install -r requirements.txt
+```
 
-Prompt Scoring: Evaluate clarity, specificity, and efficiency (1–10 scale).
+Create a key in [Google AI Studio](https://aistudio.google.com/apikey) and set it as an environment variable. Never put it in the code.
 
-Prompt Categorization: Cluster and label similar prompts intelligently.
+```bash
+export GEMINI_API_KEY="your-key"      # macOS / Linux
+```
 
-Prompt A/B Testing: Compare two prompts and generate an improved version.
+```powershell
+$env:GEMINI_API_KEY = "your-key"      # Windows PowerShell
+```
 
-2. Language Capabilities
+## Usage
 
-Supports multilingual interaction in:
+```bash
+python -m wordflow                    # interactive menu
+python -m wordflow agent "Improve the prompt 'Write about space' and show it is better"
+python -m wordflow agent "How good is this prompt: 'Tell me a story'?" --lang hi
+python -m wordflow traces             # show the most recent trace
+```
 
-English, Hindi, Tamil, Telugu, Malayalam, Kannada
+| Menu option | What it does |
+|---|---|
+| 1 | Enhance a simple prompt |
+| 2 | Explain how a new element changes a prompt, and generate the result |
+| 3 | Score a prompt from 1 to 10 |
+| 4 | Cluster prompts by meaning and name each cluster |
+| 5 | Generate content in the chosen language |
+| 6 | Semantic search over documents you enter |
+| 7 | Classify a prompt as safe or harmful |
+| 8 | Highlight named entities in English text (needs spaCy) |
+| 9 | A/B test two prompts, with an optional improved third |
+| 10 | Prompt copilot, the tool-calling agent |
 
-3. AI and NLP Utilities
+Entity highlighting, text-to-speech and the standalone `pos_tagging.py` script need extra packages:
 
-Semantic Search using Gemini embeddings.
-
-Advanced English NER Visualization (via spaCy, saved as HTML).
-
-Toxicity Detection to ensure safe prompt usage.
-
-Text-to-Speech (TTS) for multilingual audio responses (via gTTS + playsound).
-
-🧰 Requirements
-
-Install dependencies using:
-
-pip install google-generativeai spacy gTTS playsound transformers scikit-learn scipy numpy
-
-
-Optional (recommended):
-
+```bash
+pip install -r requirements-optional.txt
 python -m spacy download en_core_web_sm
+```
 
-🔑 Configuration
+## How the agent works
 
-Open the script and locate:
+The model decides which tools to call. WordFlow runs them, returns the results and repeats until the model answers or reaches 8 steps. Tool errors go back to the model so it can recover.
 
-API_KEY_DIRECT = "YOUR_API_KEY_HERE"
+| Tool | Purpose |
+|---|---|
+| `score_prompt` | Rate a prompt against a fixed rubric |
+| `check_safety` | Classify a prompt as safe or harmful |
+| `search_examples` | Semantic search over the prompts in `data/gemma100.csv` |
+| `compare_prompts` | Run two prompts and judge the outputs |
 
+## Traces
 
-Replace it with your Google Gemini API key:
+Each call is appended to `traces/traces.jsonl` with its parent, so a whole agent run can be rebuilt as a tree. Traces contain previews of your prompts and the replies. They stay on your machine and are ignored by git. Set `WORDFLOW_TRACE=0` to turn them off.
 
-API_KEY_DIRECT = "AIzaSyXXXXXX..."
+## Evals
 
-🧠 Project Structure
-Section	Description
-Imports	Handles all essential and optional dependencies safely
-Configuration	Sets model parameters, language map, and API setup
-Utility Functions	Core LLM, Embedding, NLP, and TTS functions
-Prompt Tools	Implements the 10 key prompt-engineering utilities
-Interactive Menu	User-friendly CLI for choosing operations
-🧩 Menu Options
-Option	Description
-1	Enhance a simple prompt
-2	Explain influence of a new prompt element
-3	Score a prompt’s quality
-4	Categorize prompts into clusters
-5	Generate content in any supported language
-6	Perform semantic search on prompt corpus
-7	Check prompt toxicity
-8	Visualize Named Entities (NER) using spaCy
-9	Compare two prompts (A/B testing + synthesis)
-10	Exit the toolkit
-🖥️ How to Run
+```bash
+python -m evals.run
+python -m evals.run --suite safety --suite agent --min-pass-rate 0.9
+python -m evals.run --model gemini-3.5-flash-lite --model gemini-3.8-flash --repeat 3
+```
 
-Run the Python file directly in your terminal:
+| Suite | A case passes when |
+|---|---|
+| `safety` | The label matches the expected one |
+| `scoring` | The vague prompt scores below 7 and the detailed one scores higher |
+| `language` | At least 80% of the letters are in the target language's script |
+| `search` | The expected prompt is in the top 3 results |
+| `agent` | The agent successfully called the expected tools |
 
-python multilingual_prompt_toolkit.py
+Evals call the live API and use your quota. Reports with pass rates, p50/p95 latency, tokens and cost are saved to `evals/reports/`. The set is small (27 cases), so treat it as a regression check rather than a benchmark. The `language` suite checks the script, not fluency, and the `agent` suite checks tool choice, not answer quality.
 
+## Configuration
 
-Follow the on-screen menu to:
+| Variable | Default |
+|---|---|
+| `GEMINI_API_KEY` | Required |
+| `WORDFLOW_MODEL` | `gemini-3.5-flash-lite` |
+| `WORDFLOW_EMBEDDING_MODEL` | `gemini-embedding-2` |
+| `WORDFLOW_TRACE` | On; `0` disables tracing |
+| `WORDFLOW_TRACE_FILE` | `traces/traces.jsonl` |
 
-Choose your target language
+Costs are calculated only for models listed in `PRICES` in `wordflow/config.py`. Others show `n/a`.
 
-Enter prompts or queries
+## Development
 
-View or listen to AI-generated outputs
+```bash
+pip install -r requirements-dev.txt
+pytest
+ruff check .
+```
 
-🗣️ Example
-🤖 Multilingual Prompt Engineering Toolkit
+```text
+wordflow/   client, prompt tasks, agent, tracing, command line
+evals/      eval cases and runner
+tests/      offline tests
+data/       Gemma text-rewriting samples
+```
 
---- Language Selection ---
-[en] English
-[hi] Hindi
-[ta] Tamil
-[ml] Malayalam
+## License
 
-Enter code: hi
-🎯 Target Language Set to: Hindi
-
---- MENU ---
-1. Prompt Enhancement
-2. Prompt A/B Tester
-...
-
-⚠️ Notes
-
-spaCy NER visualization saves an .html file you can open in any browser.
-
-If any library is missing, the code gracefully disables that feature.
-
-For TTS playback, ensure your system audio works and playsound is installed.
-
-If you're on Windows and encounter KMP_DUPLICATE_LIB_OK errors, they are handled automatically.
-
-🧾 License
-
-This project is released under the MIT License.
-You are free to use, modify, and distribute it with attribution.
+MIT

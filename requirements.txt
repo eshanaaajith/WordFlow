@@ -1,0 +1,4 @@
+google-genai>=3.12,<4
+numpy>=1.26
+pydantic>=2.9
+scikit-learn>=1.5
