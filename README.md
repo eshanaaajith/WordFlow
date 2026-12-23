@@ -89,6 +89,20 @@ python -m evals.run --model gemini-3.5-flash-lite --model gemini-3.8-flash --rep
 
 Evals call the live API and use your quota. If you hit a per-minute limit they wait and continue, so a full run takes several minutes on the free tier. Waiting time is left out of the latency figures. Reports with pass rates, p50/p95 latency, tokens and cost are saved to `evals/reports/`. The set is small (27 cases), so treat it as a regression check rather than a benchmark. The `language` suite checks the script, not fluency, and the `agent` suite checks tool choice, not answer quality.
 
+### Results
+
+One live run of `gemini-3.5-flash-lite` on the free tier, 23 December 2026: **27 of 27 cases passed**, for about $0.013 at paid-tier prices, excluding embeddings.
+
+| Suite | Passed | p50 latency | p95 latency | Tokens in/out | LLM cost |
+|---|---|---|---|---|---|
+| `safety` | 8/8 | 1.2 s | 6.4 s | 523/162 | $0.00056 |
+| `scoring` | 4/4 | 6.6 s | 17.2 s | 1,292/511 | $0.00167 |
+| `language` | 5/5 | 7.3 s | 10.8 s | 215/471 | $0.00124 |
+| `search` | 5/5 | 0.5 s | 3.5 s | 0/0 | n/a |
+| `agent` | 5/5 | 14.4 s | 48.9 s | 11,204/2,550 | $0.00974 |
+
+Latency is per case, not per model call: a scoring case makes two calls, and the slowest agent case made nine. With 4 to 8 cases per suite, p95 is close to the slowest case. See the [full report](evals/reports/20261223-183623.md).
+
 ## Configuration
 
 | Variable | Default |
